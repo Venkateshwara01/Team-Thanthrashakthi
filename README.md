@@ -1,4 +1,5 @@
-# Team-ThanthrashakthiProject title: Educational 8-bit Microcontroller Simulator with Process scheduling
+# Team-ThanthrashakthiProject title:
+## Educational 8-bit Microcontroller Simulator with Process scheduling
 
 ## Problem Objective: To create a simple simulator for the STC89C52 microcontroller that shows how  instructions are executed, how memory and peripherals works  , and how multiple programs are managed by the CPU using different scheduling methods.
 
@@ -17,7 +18,8 @@
 
 ## Microcontroller being simulated:SCT89C52
 
-## Team Members: Venkateshwara U D - 25190152
+## Team Members:
+              Venkateshwara U D - 25190152
               Zainaba Fidha K N - 25190155
               Yathiksha U S - 25190153
               Raaif Abdul Haamid - 25190140
@@ -50,50 +52,34 @@ graph TD
 ```
 
 ## Initial development plan:
-## Week 1 – Project Setup
+## Week 1 – Project Setup and planning
 - Finalize project requirements and architecture.
 - Set up Java project and GitHub repository.
 - Define team responsibilities.
-## Week 2 – CPU & Registers
+## Week 2 – Initial simulator development
 - Implement STC89C52 CPU structure.
 - Implement registers, PC, flags, and instruction cycle.
-## Week 3 – Instruction Execution
-- Implement the required instruction subset.
-- Implement instruction lookup and execution.
-- Test CPU operations.
-## Week 4 – Memory & Stack
-- Implement program memory and data memory.
-- Implement stack and stack operations.
-- Test memory access and stack handling.
-## Week 5 – Peripherals
-- Implement GPIO operations.
-- Implement timer functionality.
-- Implement basic interrupt handling.
-## Week 6 – Process Management
-- Implement processes and PCB.
-- Implement process states.
-- Implement ready queue and required data structures.
-## Week 7 – CPU Scheduling
-- Implement FCFS scheduling.
-- Implement Round Robin scheduling.
-- Implement Priority scheduling.
-## Week 8 – Context Switching
-- Implement context switching.
-- Connect process management with CPU scheduling.
-- Test multiple processes.
-## Week 9 – User Interface
-- Develop the simulator interface.
-- Add program loading, run, reset, and single-step features.
-- Display CPU, memory, and process states.
-## Week 10 – Performance Analysis
-- Calculate waiting time.
-- Calculate turnaround time and response time.
-- Measure context switches and CPU utilization.
-## Week 11 – Integration & Testing
-- Integrate all modules.
-- Perform unit and system testing.
-- Fix errors and improve performance.
-## Week 12 – Finalization
-- Complete documentation and README.
-- Prepare demonstrations and test cases.
-- Finalize the project and presentation.
+- Implement the required instruction subset with lookup and execution.
+- Initial implemented 8 instructions.
+## Week 3 –  Memory, Stack and queue
+- Implement program memory (ROM) and data memory (RAM).
+- Implement stack with PUSH,POP and stack pointer handling.
+- Implement queue for managing instructions and processes.
+- Test memory,stack and queue operations.
+## Week 4 – Process communication and process intergration
+- Implementation process creation and inter-process communication.
+- Intergrate the CPU,memory,stack and queue modules.
+- Develop the UI process , core process and logging.
+-  Test the full simulator end to end.
+
+## Compilation and Execution
+## for compile
+- javac -d bin (Get-ChildItem -Path src -Recurse -Filter *.java | Select-Object -ExpandProperty FullName)
+## 1st terminal
+- java -cp bin logging.LoggingProcess
+## 2nd terminal
+- java -cp bin cpu.CoreProcess
+## 3rd terminal 
+- java -cp bin ui.SimulatorUI 
+## logging
+-  Get-Content simulation.log

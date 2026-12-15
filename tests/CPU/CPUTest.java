@@ -1,4 +1,4 @@
-package tests.cpu;
+package tests.CPU;
 
 import cpu.CPU;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +57,8 @@ public class CPUTest {
     public void testAnl() {
         cpu.loadProgram(Arrays.asList("MOV A, #51", "MOV B, #30", "ANL A, B"));
         for (int i = 0; i < 3; i++) { cpu.fetch(); cpu.decode(); cpu.execute(); }
-        assertEquals(0x10, cpu.getRegisters().getAcc());
+        assertEquals(0x12, cpu.getRegisters().getAcc());
+        assertFalse(cpu.getFlags().isCy());
     }
 
     @Test
@@ -66,5 +67,23 @@ public class CPUTest {
         cpu.loadProgram(Collections.singletonList("END"));
         cpu.fetch(); cpu.decode(); cpu.execute();
         assertTrue(cpu.isHalted());
+    }
+
+    @Test
+    @DisplayName("TC07: PUSH & POP Instructions")
+    public void testPushAndPop() {
+        cpu.loadProgram(Arrays.asList("MOV A, #55H", "PUSH A", "MOV A, #00", "POP A"));
+        for (int i = 0; i < 4; i++) { cpu.fetch(); cpu.decode(); cpu.execute(); }
+        assertEquals(0x55, cpu.getRegisters().getAcc());
+        assertEquals(0x07, cpu.getRegisters().getSp());
+    }
+
+    @Test
+    @DisplayName("TC08: ENQ & DEQ Instructions")
+    public void testEnqAndDeq() {
+        cpu.loadProgram(Arrays.asList("MOV A, #99H", "ENQ A", "MOV A, #00", "DEQ"));
+        for (int i = 0; i < 4; i++) { cpu.fetch(); cpu.decode(); cpu.execute(); }
+        assertEquals(0x99, cpu.getRegisters().getAcc());
+        assertTrue(cpu.getFifoQueue().isEmpty());
     }
 }
