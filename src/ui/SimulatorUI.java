@@ -1,11 +1,22 @@
 package ui;
 
+import shared.CommandType;
+import shared.IPCMessage;
+import shared.SystemStateSnapshot;
+
+import javax.swing.*;
+import javax.swing.text.DefaultHighlighter;
+import javax.swing.text.Highlighter;
 import java.awt.*;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.util.Arrays;
 import java.util.List;
+public class SimulatorUI extends JFrame {
+   private static final String CORE_HOST = "127.0.0.1";
+    private static final int CORE_PORT = 9001;
+    
 import javax.swing.*;
 import javax.swing.text.DefaultHighlighter;
 import javax.swing.text.Highlighter;
@@ -25,6 +36,12 @@ public class SimulatorUI extends JFrame {
     private JTextArea memoryArea;
     private JTextArea stackArea;
     private JLabel pcLabel, accLabel, bLabel, spLabel, dptrLabel, flagsLabel, queueLabel;
+    private JButton loadBtn, resetBtn, stepBtn, runBtn, clearTraceBtn;
+    private JSlider speedSlider;
+    private Timer autoRunTimer;
+    private boolean isRunning = false;
+    private Object highlightTag = null;
+
 
     // Execution Controls & Timer
     private JButton loadBtn, resetBtn, stepBtn, runBtn, clearTraceBtn;
@@ -34,6 +51,7 @@ public class SimulatorUI extends JFrame {
     private Object highlightTag = null;
     
     public SimulatorUI() {
+        setTitle("Team-Thanthrashakthi - STC89C52 Multi-Process Simulator (Week 4)");
         setTitle("Team-Thanthrashakthi - STC89C52 Microcontroller Simulator");
         setSize(1250, 780);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -41,15 +59,20 @@ public class SimulatorUI extends JFrame {
 
         initUI();
         initAutoRunTimer();
+        loadWeek4Demo();
+        connectToCoreProcess();
         loadDemoFile();
         connectToCoreProcess();   
     }
+     @SuppressWarnings("resource")
 
+    private void initUI() 
     @SuppressWarnings("resource")
     private void connectToCoreProcess() {
         new Thread(() -> {
             try {
                 Socket socket = new Socket(CORE_HOST, CORE_PORT);
+                outToCore = new ObjectOutputStream(socket.getOutputStream());
                 socket.setSoTimeout(5000); // 5-second read timeout protection
                 outToCore = new ObjectOutputStream(socket.getOutputStream());
                 outToCore.flush(); // Flush header streams
@@ -62,15 +85,37 @@ public class SimulatorUI extends JFrame {
     }
     
     private void initUI() {
-        // Left Panel: Assembly Input
+        // --- Left Panel: Assembly Editor & Controls ---
         JPanel leftPanel = new JPanel(new BorderLayout(5, 5));
         leftPanel.setBorder(BorderFactory.createTitledBorder("Assembly Source Editor"));
+        
        
         codeArea = new JTextArea(18, 22);
         codeArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
         leftPanel.add(new JScrollPane(codeArea), BorderLayout.CENTER);
-
         // Control Buttons
+       JPanel controlContainer = new JPanel(new GridLayout(2, 1, 5, 5));
+
+        JPanel btnPanel = new JPanel(new GridLayout(1, 4, 5, 5));
+        JButton loadBtn = new JButton("LOAD");
+        JButton resetBtn = new JButton("RESET");
+        JButton stepBtn = new JButton("STEP");
+        JButton runBtn = new JButton("RUN");
+
+        btnPanel.add(loadBtn); btnPanel.add(resetBtn);
+        btnPanel.add(stepBtn); btnPanel.add(runBtn);
+        // Speed Control Slider
+        JPanel speedPanel = new JPanel(new BorderLayout(5, 5));
+        speedPanel.setBorder(BorderFactory.createTitledBorder("Auto-Step Speed (ms)"));
+        speedSlider = new JSlider(100, 2000, 500);
+        speedSlider.setMajorTickSpacing(500);
+        speedSlider.setPaintTicks(true);
+        speedSlider.setPaintLabels(true);
+        speedPanel.add(speedSlider, BorderLayout.CENTER);
+
+        controlContainer.add(btnPanel);
+        controlContainer.add(speedPanel);
+        leftPanel.add(controlContainer, BorderLayout.SOUTH);
         JPanel btnPanel = new JPanel(new GridLayout(2, 1, 5, 5));
 
         loadBtn = new JButton("LOAD");
@@ -107,6 +152,9 @@ public class SimulatorUI extends JFrame {
         traceArea.setEditable(false);
         traceArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         centerPanel.add(new JScrollPane(traceArea), BorderLayout.CENTER);
+        clearTraceBtn = new JButton("CLEAR TRACE");
+        centerPanel.add(clearTraceBtn, BorderLayout.SOUTH);
+
                 
         clearTraceBtn = new JButton("CLEAR TRACE");
         centerPanel.add(clearTraceBtn, BorderLayout.SOUTH);
@@ -131,6 +179,10 @@ public class SimulatorUI extends JFrame {
             regPanel.add(lbl);
         }
          rightPanel.add(regPanel, BorderLayout.NORTH);
+        // Split Memory Container (RAM View + Stack Inspector)
+        JPanel memoryContainer = new JPanel(new GridLayout(2, 1, 5, 5));
+         JPanel ramPanel = new JPanel(new BorderLayout());
+        memPanel.setBorder(BorderFactory.createTitledBorder("Data RAM & Stack (0x00 - 0x1F)"));
 
         // Split Memory Container (RAM View + Stack Inspector)
         JPanel memoryContainer = new JPanel(new GridLayout(2, 1, 5, 5));
@@ -141,6 +193,16 @@ public class SimulatorUI extends JFrame {
         memoryArea.setEditable(false);
         memoryArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         ramPanel.add(new JScrollPane(memoryArea), BorderLayout.CENTER);
+        JPanel stackPanel = new JPanel(new BorderLayout());
+        stackPanel.setBorder(BorderFactory.createTitledBorder("Stack Inspector (SP Tracking)"));
+        stackArea = new JTextArea(6, 25);
+        stackArea.setEditable(false);
+        stackArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        stackPanel.add(new JScrollPane(stackArea), BorderLayout.CENTER);
+
+        memoryContainer.add(ramPanel);
+        memoryContainer.add(stackPanel);
+        rightPanel.add(memoryContainer, BorderLayout.CENTER);
 
          JPanel stackPanel = new JPanel(new BorderLayout());
         stackPanel.setBorder(BorderFactory.createTitledBorder("Stack Inspector (SP Tracking)"));
@@ -157,6 +219,15 @@ public class SimulatorUI extends JFrame {
         add(centerPanel, BorderLayout.CENTER);
         add(rightPanel, BorderLayout.EAST);
 
+        
+
+        // Button Listeners
+       loadBtn.addActionListener(e -> {
+            stopAutoRun();
+            sendCommand(CommandType.LOAD_PROGRAM, Arrays.asList(codeArea.getText().split("\n")));
+        });
+
+       resetBtn.addActionListener(e -> {
         // Event Listeners
         loadBtn.addActionListener(e -> {
             stopAutoRun();
@@ -173,6 +244,13 @@ public class SimulatorUI extends JFrame {
         runBtn.addActionListener(e -> toggleAutoRun());
         clearTraceBtn.addActionListener(e -> traceArea.setText("Trace log cleared.\n"));
 
+        stepBtn.addActionListener(e -> {
+            stopAutoRun();
+            sendCommand(CommandType.STEP, null);
+            });
+        runBtn.addActionListener(e -> toggleAutoRun());
+        clearTraceBtn.addActionListener(e -> traceArea.setText("Trace log cleared.\n"));
+
         speedSlider.addChangeListener(e -> {
             if (autoRunTimer != null) {
                 autoRunTimer.setDelay(speedSlider.getValue());
@@ -180,6 +258,10 @@ public class SimulatorUI extends JFrame {
         });
     }
 
+        
+    private void initAutoRunTimer() {
+        autoRunTimer = new Timer(speedSlider.getValue(), e -> sendCommand(CommandType.STEP, null));
+    }
     private void initAutoRunTimer() {
         autoRunTimer = new Timer(speedSlider.getValue(), e -> sendCommand(CommandType.STEP, null));
     }
@@ -222,6 +304,41 @@ public class SimulatorUI extends JFrame {
                 outToCore.flush();
 
                 IPCMessage response = (IPCMessage) inFromCore.readObject();
+                SwingUtilities.invokeLater(() -> updateDisplay(response.getStateSnapshot()));
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                SwingUtilities.invokeLater(this::stopAutoRun);
+            }
+        }).start();
+    }
+
+
+
+        
+
+    private void updateDisplay(SystemStateSnapshot snap) {
+        if (snap == null) return;
+
+        // Auto-stop if CPU halted
+        if (snap.halted && isRunning) {
+            stopAutoRun();
+        }
+        
+
+        pcLabel.setText(String.format("PC   : 0x%04X", r.getPc()));
+        accLabel.setText(String.format("ACC  : 0x%02X", r.getAcc()));
+        bLabel.setText(String.format("B    : 0x%02X", r.getB()));
+        spLabel.setText(String.format("SP   : 0x%02X", r.getSp()));
+        dptrLabel.setText(String.format("DPTR : 0x%04X", r.getDptr()));
+        flagsLabel.setText("FLAGS: " + f.toString());
+        queueLabel.setText("QUEUE: " + snap.queueStr);
+        if (snap.lastStepLog != null && !snap.lastStepLog.isEmpty()) {
+            traceArea.append("\n==========================================\n" + snap.lastStepLog);
+            traceArea.setCaretPosition(traceArea.getDocument().getLength());
+        }
+
+        // Highlight Active Code Line in Editor
+        highlightCodeLine(snap.pc);
                 SwingUtilities.invokeLater(() -> {
                     updateDisplay(response.getStateSnapshot());
                     setControlsEnabled(true);
@@ -298,7 +415,44 @@ public class SimulatorUI extends JFrame {
         }
         stackArea.setText(stackSb.toString());
     }
+    / Render Stack Inspector
+        StringBuilder stackSb = new StringBuilder();
+        stackSb.append(String.format("Current SP Pointer: 0x%02X\n", snap.sp));
+        stackSb.append("-----------------------------\n");
+        if (snap.sp <= 0x07) {
+            stackSb.append("[Stack Empty] (Base SP: 0x07)");
+        } else {
+            stackSb.append("Addr    Value   Status\n");
+            for (int addr = snap.sp; addr > 0x07; addr--) {
+                int val = (addr < 32) ? snap.ramSnippet[addr] : 0;
+                String marker = (addr == snap.sp) ? " <-- SP (TOP)" : "";
+                stackSb.append(String.format("0x%02X:   0x%02X   %s\n", addr, val, marker));
+            }
+        }
+        stackArea.setText(stackSb.toString());
+    }
 
+    private void highlightCodeLine(int lineIndex) {
+        Highlighter highlighter = codeArea.getHighlighter();
+        if (highlightTag != null) {
+            highlighter.removeHighlight(highlightTag);
+            highlightTag = null;
+        }
+
+        try {
+            int startPos = codeArea.getLineStartOffset(lineIndex);
+            int endPos = codeArea.getLineEndOffset(lineIndex);
+            DefaultHighlighter.DefaultHighlightPainter painter = 
+                    new DefaultHighlighter.DefaultHighlightPainter(new Color(255, 255, 180)); // Soft Yellow Highlight
+            highlightTag = highlighter.addHighlight(startPos, endPos, painter);
+        } catch (Exception ignored) {
+            // Line out of range or empty
+        }
+    }
+
+    private void loadWeek4Demo() {
+        codeArea.setText(
+            Week 4 Multi-Process Validation Script\n" +
     private void highlightCodeLine(int lineIndex) {
         Highlighter highlighter = codeArea.getHighlighter();
         if (highlightTag != null) {
