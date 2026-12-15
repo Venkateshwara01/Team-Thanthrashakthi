@@ -45,7 +45,7 @@ public class CPU {
             return "DECODE: No active instruction or CPU Halted.";
         }
         return String.format("DECODE ✓ [Mnemonic: %s | Op1: %s | Op2: %s]",
-                currentInstruction.getMnemonic(), currentInstruction.getOperand1(), currentInstruction.getOperand2());
+                currentInstruction.getMnemonic().trim().toUpperCase(), currentInstruction.getOperand1(), currentInstruction.getOperand2());
     }
 
     public String execute() {
@@ -54,12 +54,14 @@ public class CPU {
         }
 
         String stateBefore = registers.toString();
-        String mnemonic = currentInstruction.getMnemonic();
+        String mnemonic = currentInstruction.getMnemonic().trim().toUpperCase();
         String op1 = currentInstruction.getOperand1();
         String op2 = currentInstruction.getOperand2();
 
         int prevPC = registers.getPc();
         boolean jumpTaken = false;
+
+        System.out.println("DEBUG MNEMONIC=[" + mnemonic + "] OP1=[" + op1 + "]");
 
         switch (mnemonic) {
             case "MOV":
@@ -111,6 +113,18 @@ public class CPU {
                     flags.updateParity(registers.getAcc());
                 }
                 break;
+            
+            case "XRL":
+            case "XOR":
+                if (op1.equals("A") && op2.equals("B")) {
+                    registers.setAcc(registers.getAcc() ^ registers.getB());
+                    flags.updateParity(registers.getAcc());
+                } else if (op1.equals("A") && op2.startsWith("#")) {
+                    int val = parseVal(op2);
+                    registers.setAcc(registers.getAcc() ^ val);
+                    flags.updateParity(registers.getAcc());
+                }
+                break;
 
             case "INC":
                 if (op1.equals("A")) {
@@ -156,6 +170,14 @@ public class CPU {
                 registers.setPc(target);
                 jumpTaken = true;
                 break;
+
+            case "JC":
+                target = parseVal(op1);
+                if (flags.isCy()) {
+                registers.setPc(target);
+                jumpTaken = true;
+    }
+    break;
 
             case "END":
                 halted = true;
